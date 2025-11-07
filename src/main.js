@@ -138,14 +138,16 @@ window.addEventListener("wheel",(e)=>{
   if(dir!==0) changePlanet(dir);
 },{passive:true});
 
-/* drag deltaY */
-let dragStartY=null;
-window.addEventListener("pointerdown",(e)=>dragStartY=e.clientY);
-window.addEventListener("pointerup",(e)=>{
-  if(dragStartY===null) return;
-  const diff=e.clientY-dragStartY;
-  dragStartY=null;
-  if(Math.abs(diff)>40) changePlanet(diff>0?-1:1);
+let lastTap = 0;
+
+window.addEventListener("pointerdown", ()=>{
+  const now = Date.now();
+  if(now - lastTap < 300){
+    changePlanet(-1); // double tap → previous
+  } else {
+    changePlanet(1); // single tap → next
+  }
+  lastTap = now;
 });
 
 /* -------------------------------
