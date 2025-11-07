@@ -3,7 +3,12 @@ import * as THREE from "three";
 import { RGBELoader } from "three/examples/jsm/loaders/RGBELoader.js";
 import gsap from "gsap";
 
-const scene = new THREE.Scene();
+/* -------------------------------
+   Scene / Camera / Renderer
+---------------------------------*/
+const canvas = document.getElementById("canvas");
+const scene  = new THREE.Scene();
+
 const camera = new THREE.PerspectiveCamera(
   25,
   window.innerWidth / window.innerHeight,
@@ -12,140 +17,152 @@ const camera = new THREE.PerspectiveCamera(
 );
 
 const renderer = new THREE.WebGLRenderer({
-  canvas: document.getElementById("canvas"),
+  canvas,
   antialias: true,
 });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
-// HDRI background
-const loader = new RGBELoader();
-loader.load(
+/* -------------------------------
+   HDRI
+---------------------------------*/
+new RGBELoader().load(
   "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/moonlit_golf_1k.hdr",
-  function (texture) {
+  (texture)=>{
     texture.mapping = THREE.EquirectangularReflectionMapping;
     scene.environment = texture;
   }
 );
 
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(window.devicePixelRatio);
+/* -------------------------------
+   Stars BG
+---------------------------------*/
+const starTex = new THREE.TextureLoader().load("./stars.jpg");
+starTex.colorSpace = THREE.SRGBColorSpace;
+const starGeo = new THREE.SphereGeometry(50,64,64);
+const starMat = new THREE.MeshStandardMaterial({map:starTex, side:THREE.BackSide});
+scene.add(new THREE.Mesh(starGeo,starMat));
 
-// --- PLANETS SETUP ---
+/* -------------------------------
+   Light
+---------------------------------*/
+scene.add(new THREE.AmbientLight(0xffffff, .5));
+const dirLight = new THREE.DirectionalLight(0xffffff,1);
+dirLight.position.set(5,5,5);
+scene.add(dirLight);
+
+/* -------------------------------
+   Planets
+---------------------------------*/
+const PLANETS = [
+  { name:"Venus",    map:"./earth/map.jpg" },
+  { name:"Volcanic",    map:"./venus/map.jpg" },
+  { name:"Csilla", map:"./volcanic/color.png" },
+  { name:"Earth",   map:"./csilla/color.png" },
+];
+
+const planetNames = PLANETS.map(p=>p.name);
+
 const radius = 1.3;
 const segments = 64;
 const orbitRadius = 4;
 
-// Planet textures and names
-const textures = [
-  "./csilla/color.png",
-  "./earth/map.jpg",
-  "./venus/map.jpg",
-  "./volcanic/color.png",
-];
-const planetNames = ["Earth", "Venus", "Volcanic","Csilla",];
-let currentIndex = 0;
-
 const spheres = new THREE.Group();
-
-// Stars background
-const starTexture = new THREE.TextureLoader().load("./stars.jpg");
-starTexture.colorSpace = THREE.SRGBColorSpace;
-
-const startGeometry = new THREE.SphereGeometry(50, 64, 64);
-const starMaterial = new THREE.MeshStandardMaterial({
-  map: starTexture,
-  side: THREE.BackSide,
-});
-const starMesh = new THREE.Mesh(startGeometry, starMaterial);
-scene.add(starMesh);
-
-// Lights
-const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
-scene.add(ambientLight);
-
-const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
-directionalLight.position.set(5, 5, 5);
-scene.add(directionalLight);
-
-// Create 4 planets
-for (let i = 0; i < textures.length; i++) {
-  const textureLoader = new THREE.TextureLoader();
-  const texture = textureLoader.load(textures[i]);
-  texture.colorSpace = THREE.SRGBColorSpace;
-
-  const geometry = new THREE.SphereGeometry(radius, segments, segments);
-  const material = new THREE.MeshStandardMaterial({ map: texture });
-  const sphere = new THREE.Mesh(geometry, material);
-
-  const angle = (i / textures.length) * (Math.PI * 2);
-  sphere.position.x = Math.cos(angle) * orbitRadius;
-  sphere.position.z = Math.sin(angle) * orbitRadius;
-  spheres.add(sphere);
-}
-spheres.rotation.x = 0.15;
-spheres.position.y = -0.8;
+spheres.rotation.x = .15;
+spheres.position.y = -.8;
 scene.add(spheres);
 
-camera.position.z = 9;
+const loader = new THREE.TextureLoader();
+PLANETS.forEach((p,i)=>{
+  const tex = loader.load(p.map);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const geo = new THREE.SphereGeometry(radius,segments,segments);
+  const mat = new THREE.MeshStandardMaterial({map:tex});
+  const mesh = new THREE.Mesh(geo,mat);
+  const angle = (i/PLANETS.length)*Math.PI*2;
+  mesh.position.set(Math.cos(angle)*orbitRadius,0,Math.sin(angle)*orbitRadius);
+  spheres.add(mesh);
+});
 
-// --- HERO TEXT ---
-const heroText = document.querySelector(".hero-text");
-heroText.textContent = planetNames[currentIndex]; // Set initial name
-
-// --- Scroll Rotation with Throttle ---
-let lastWheelEventTime = 0;
-const throttleDelay = 2000; // 2 seconds
-
-function throttledWheelHandler(event) {
-  const currentTime = Date.now();
-  if (currentTime - lastWheelEventTime >= throttleDelay) {
-    const delta = Math.sign(event.deltaY); // scroll down = +1, up = -1
-    currentIndex = (currentIndex + delta + planetNames.length) % planetNames.length;
-
-    // Animate planet rotation
-    gsap.to(spheres.rotation, {
-      y: `+=${delta * (Math.PI / 2)}`, // rotate 90°
-      duration: 1,
-      ease: "expo.inOut",
-    });
-
-    // Animate hero text
-    gsap.to(heroText, {
-      opacity: 0,
-      y: -30,
-      duration: 0.4,
-      ease: "power2.inOut",
-      onComplete: () => {
-        heroText.textContent = planetNames[currentIndex];
-        gsap.fromTo(
-          heroText,
-          { opacity: 0, y: 30 },
-          { opacity: 1, y: 0, duration: 0.6, ease: "power2.out" }
-        );
-      },
-    });
-
-    lastWheelEventTime = currentTime;
-  }
+/* -------------------------------
+   Camera responsive
+---------------------------------*/
+function applyResponsiveCam(){
+  const a = window.innerWidth/window.innerHeight;
+  if(a<0.75){ camera.position.set(0,0,10); camera.fov=28; spheres.scale.set(.9,.9,.9); }
+  else if(a<1.2){ camera.position.set(0,0,9.5); camera.fov=26; spheres.scale.set(1,1,1); }
+  else{ camera.position.set(0,0,9); camera.fov=25; spheres.scale.set(1,1,1); }
+  camera.aspect=a; camera.updateProjectionMatrix();
 }
+applyResponsiveCam();
 
-window.addEventListener("wheel", throttledWheelHandler);
+/* -------------------------------
+   Hero UI
+---------------------------------*/
+const heroText = document.querySelector(".hero-text");
+let currentIndex = 0;
+heroText.textContent = planetNames[currentIndex];
 
-// Animate Loop
-function animate() {
-  requestAnimationFrame(animate);
+/* -------------------------------
+   Change Logic
+---------------------------------*/
+let lastTriggerTime = 0;
+const throttleDelay = 2000;
 
-  // Make each planet rotate slowly on its axis
-  spheres.children.forEach((sphere) => {
-    sphere.rotation.y += 0.001;
+function changePlanet(delta){
+  const now = Date.now();
+  if(now-lastTriggerTime<throttleDelay) return;
+
+  currentIndex = (currentIndex + delta + planetNames.length) % planetNames.length;
+
+  gsap.to(spheres.rotation,{
+    y:`+=${delta*(Math.PI/2)}`,
+    duration:1,
+    ease:"expo.inOut"
   });
 
-  renderer.render(scene, camera);
+  gsap.to(heroText,{
+    opacity:0, y:-30, duration:.4, ease:"power2.inOut",
+    onComplete:()=>{
+      heroText.textContent = planetNames[currentIndex];
+      gsap.fromTo(heroText,{opacity:0,y:30},{opacity:1,y:0,duration:.6,ease:"power2.out"});
+    }
+  });
+
+  lastTriggerTime=now;
+}
+
+/* wheel scroll */
+window.addEventListener("wheel",(e)=>{
+  const dir=Math.sign(e.deltaY);
+  if(dir!==0) changePlanet(dir);
+},{passive:true});
+
+/* drag deltaY */
+let dragStartY=null;
+window.addEventListener("pointerdown",(e)=>dragStartY=e.clientY);
+window.addEventListener("pointerup",(e)=>{
+  if(dragStartY===null) return;
+  const diff=e.clientY-dragStartY;
+  dragStartY=null;
+  if(Math.abs(diff)>40) changePlanet(diff>0?-1:1);
+});
+
+/* -------------------------------
+   Animate
+---------------------------------*/
+function animate(){
+  spheres.children.forEach(m=>m.rotation.y+=0.001);
+  renderer.render(scene,camera);
+  requestAnimationFrame(animate);
 }
 animate();
 
-// Resize Handling
-window.addEventListener("resize", () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
+/* -------------------------------
+   Resize
+---------------------------------*/
+window.addEventListener("resize",()=>{
+  renderer.setSize(window.innerWidth,window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  applyResponsiveCam();
 });
