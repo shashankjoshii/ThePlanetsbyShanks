@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The Planets</title>
+  <link rel="icon" type="image/png" href="./public/1.png">
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <style>
+    body {
+      font-family: 'Times New Roman', Times, serif;
+      margin: 0;
+      padding: 0;
+      background: black;
+      color: white;
+      overflow: hidden;
+    }
+
+    /* Loader Screen */
+    #loader {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: black;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex-direction: column;
+      z-index: 1000;
+    }
+
+    #loaderCanvas {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+    }
+
+    .loader-text {
+      position: relative;
+      z-index: 2;
+      color: white;
+      font-size: 2rem;
+      margin-top: 20px;
+      text-align: center;
+      letter-spacing: 2px;
+    }
+
+    /* Navbar */
+    nav {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      padding: 15px 40px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: transparent;
+      z-index: 10;
+    }
+
+    nav ul {
+      list-style: none;
+      display: flex;
+      gap: 25px;
+    }
+
+    nav ul li a {
+      text-decoration: none;
+      color: white;
+      font-size: 1.3rem;
+      transition: color 0.3s ease;
+    }
+
+    nav ul li a:hover {
+      color: #60a5fa;
+    }
+
+    /* Canvas full screen */
+    #canvas {
+      display: block;
+      width: 100%;
+      height: 100vh;
+    }
+
+    /* Hero section text */
+    .hero-text {
+      position: absolute;
+      top: 10%;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 3rem;
+      font-weight: 500;
+      text-align: center;
+      letter-spacing: 2px;
+      opacity: 0; /* start hidden */
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Loader -->
+  <div id="loader">
+    <canvas id="loaderCanvas"></canvas>
+    <p class="loader-text">Loading the Universe...</p>
+  </div>
+
+  <!-- Navbar -->
+  <nav>
+    <ul>
+      <li><a href="#">My Home</a></li>
+      <li><a href="#">About</a></li>
+      <li><a href="#">Contact</a></li>
+    </ul>
+  </nav>
+
+  <!-- Hero Text -->
+  <h3 class="hero-text">My Earth</h3>
+
+  <!-- Canvas container -->
+  <div class="w-full h-screen">
+    <canvas id="canvas"></canvas>
+  </div>
+
+  <script>
+    /** STAR LOADER ANIMATION **/
+    const canvas = document.getElementById("loaderCanvas");
+    const ctx = canvas.getContext("2d");
+
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    const stars = [];
+    const numStars = 120;
+
+    for (let i = 0; i < numStars; i++) {
+      stars.push({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        radius: Math.random() * 2,
+        alpha: Math.random(),
+        speed: Math.random() * 0.02 + 0.005,
+      });
+    }
+
+    function drawStars() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (let star of stars) {
+        ctx.beginPath();
+        ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255, 255, 255, ${star.alpha})`;
+        ctx.fill();
+      }
+    }
+
+    function updateStars() {
+      for (let star of stars) {
+        star.alpha += star.speed;
+        if (star.alpha > 1 || star.alpha < 0) star.speed *= -1;
+      }
+    }
+
+    function animateStars() {
+      updateStars();
+      drawStars();
+      requestAnimationFrame(animateStars);
+    }
+
+    animateStars();
+
+    /** GSAP Loader Animation **/
+    gsap.to(".loader-text", {
+      opacity: 0.2,
+      repeat: -1,
+      yoyo: true,
+      duration: 1,
+      ease: "power1.inOut"
+    });
+
+    // Hide loader after 3s and reveal hero
+    setTimeout(() => {
+      gsap.to("#loader", {
+        opacity: 0,
+        duration: 1,
+        onComplete: () => {
+          document.getElementById("loader").style.display = "none";
+          gsap.to(".hero-text", { opacity: 1, y: 30, duration: 1 });
+        }
+      });
+    }, 3000);
+  </script>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
